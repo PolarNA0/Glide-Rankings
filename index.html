@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Official Glide Rankings</title>
+<meta name="description" content="Video-proven world records, per-map leaderboards and custom boards for Minecraft Glide.">
+<meta name="theme-color" content="#06070b">
+<link rel="preload" href="assets/fonts/ChakraPetch-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/JetBrainsMono-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306070b'/%3E%3Cpath d='M15 5.4 8.6 7.6 4.2 26.2 12.4 18.6Z' fill='%23D004D0'/%3E%3Cpath d='M17 5.4 23.4 7.6 27.8 26.2 19.6 18.6Z' fill='%234A86E8'/%3E%3Cpath d='M16 5.4v6.2' stroke='%2300FFC6' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#app" id="skip-link">Skip to content</a>
+<div class="aurora" aria-hidden="true"></div>
+<div class="gridlines" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true">
+          <path d="M15 5.4 8.6 7.6 4.2 26.2 12.4 18.6Z" fill="currentColor" opacity=".92"/>
+          <path d="M17 5.4 23.4 7.6 27.8 26.2 19.6 18.6Z" fill="currentColor" opacity=".5"/>
+          <path d="M16 5.4v6.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
+        </svg>
+      </span>
+      <span class="brand-text">GLIDE<em>RANKINGS</em></span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+    <div class="topbar-tools">
+      <button class="search-btn" id="search-open" type="button" aria-label="Search players and maps">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Search</span><kbd>/</kbd>
+      </button>
+      <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="app" tabindex="-1"></main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <p class="footer-title">Official Glide Rankings</p>
+      <p class="muted">Community-run records for Minecraft Glide. Every overall and console record requires video proof.</p>
+    </div>
+    <div class="footer-meta">
+      <p>Created by <strong>Silvy</strong> · Managed by <strong>HiyuChiyu</strong> · Remodeled &amp; automated by <strong>Commander</strong></p>
+      <p class="muted">Times pulled from the official spreadsheet. <a id="sheet-link" href="#" rel="noopener">View source sheet</a></p>
+    </div>
+  </div>
+</footer>
+
+<div class="search-modal" id="search-modal" hidden>
+  <div class="search-backdrop" data-close-search></div>
+  <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="search-field">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="search-input" type="search" placeholder="Search players, maps or custom maps…" autocomplete="off" spellcheck="false">
+      <button class="search-close" data-close-search type="button" aria-label="Close search">Esc</button>
+    </div>
+    <div class="search-results" id="search-results"></div>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
