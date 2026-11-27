@@ -1,5 +1,7 @@
 # Official Glide Rankings
 
+Live: https://polarna0.github.io/Glide-Rankings/ (GitHub Pages, branch `main`, root)
+
 A static website mirror of the community Glide rankings spreadsheet: overall standings, a leaderboard for every official and community map, rank-time thresholds, platform splits, DLC totals, alternate categories, PB-to-WR gaps and a custom board builder.
 
 ## Run locally
@@ -10,6 +12,10 @@ python -m http.server 8000
 ```
 
 No build step is required — the site is plain HTML, CSS and JavaScript.
+
+## Publishing
+
+`tools/deploy.sh "message"` rebuilds the data, commits and pushes to `main`; Pages redeploys automatically.
 
 ## Rebuilding the data
 
