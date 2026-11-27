@@ -65,11 +65,12 @@
     const t = ms % 1000;
     return `${neg ? "-" : ""}${m}:${String(s).padStart(2, "0")}.${String(t).padStart(3, "0")}`;
   };
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const fmtDate = iso => {
     if (!iso) return null;
-    const d = new Date(iso + "T00:00:00Z");
-    if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+    const [y, m, d] = iso.split("-").map(Number);
+    if (!y || !m || !d || m > 12) return null;
+    return `${String(d).padStart(2, "0")} ${MONTHS[m - 1]} ${y}`;
   };
   const fmtGap = ms => {
     if (ms == null) return "—";
