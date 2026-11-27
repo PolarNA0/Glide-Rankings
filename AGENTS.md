@@ -13,6 +13,7 @@ Static site for the Official Glide Rankings (Minecraft Glide / legacy console). 
 - `assets/js/app.js` is one IIFE: utilities -> player index -> shared fragments -> views -> search -> router. Views are plain functions that write into `#app`.
 - Player identity is the lowercased trimmed name (`keyOf`); display names prefer the overall sheet.
 - Rank tiers and colours live in the sheet and flow through `D.meta.tiers`. Cell colour = positional Champion/Elite, otherwise the first tier threshold the time beats.
+- World-record dates are hand-maintained in `tools/record_dates.json` (YYYY-MM-DD, keyed by map name) and merged in at build time as `setDate`.
 - Video links come from cell hyperlinks in the spreadsheet (`tools/build_data.py` -> `link()`); render them with `videoIcon()`.
 - The rank and player cells are merged into one sticky column (`.pc`) to avoid sticky-column overlap. Keep that pattern for new tables.
 

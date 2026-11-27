@@ -22,6 +22,8 @@ python tools/build_data.py
 
 The script downloads the spreadsheet to `tools/.cache/sheet.xlsx` (cached, git-ignored) and regenerates `assets/js/data.js`. Video links are pulled from the hyperlinks attached to cells in the sheet, so a camera icon appears wherever a run has proof.
 
+World-record dates live in `tools/record_dates.json`, keyed by map name (`"Celts": "2026-02-19"`). Add entries there and rebuild; unknown dates show as "set date not recorded".
+
 ## Structure
 
 ```

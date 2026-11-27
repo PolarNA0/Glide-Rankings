@@ -65,6 +65,12 @@
     const t = ms % 1000;
     return `${neg ? "-" : ""}${m}:${String(s).padStart(2, "0")}.${String(t).padStart(3, "0")}`;
   };
+  const fmtDate = iso => {
+    if (!iso) return null;
+    const d = new Date(iso + "T00:00:00Z");
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+  };
   const fmtGap = ms => {
     if (ms == null) return "—";
     if (ms === 0) return "WR";
@@ -191,6 +197,7 @@
       <div class="mc-time">${fmt(map.wr.time)}</div>
       <div class="mc-holder"><span class="avatar" style="--c:${avatarColor(map.wr.player)}">${esc(initial(map.wr.player))}</span>
         <b>${esc(map.wr.player)}</b></div>
+      <div class="mc-date">${map.setDate ? `Set ${fmtDate(map.setDate)}` : ""}</div>
       <div class="ladder">${ladder}</div>
     </a>`;
   }
@@ -203,6 +210,7 @@
       <div class="mc-time">${fmt(top ? top.time : null)}</div>
       <div class="mc-holder"><span class="avatar" style="--c:${avatarColor(top ? top.player : "?")}">${esc(initial(top ? top.player : "?"))}</span>
         <b>${esc(top ? top.player : "Open")}</b></div>
+      <div class="mc-date">${c.setDate ? `Set ${fmtDate(c.setDate)}` : ""}</div>
       <div class="ladder">${TIER_NAMES.slice(2).map((t, k) =>
         `<i style="background:${COLOR[t]};opacity:${(1 - k * 0.09).toFixed(2)}"></i>`).join("")}</div>
     </a>`;
@@ -302,8 +310,8 @@
         <span class="th-sort ${st.sort.key === "rank" ? "sorted" : ""}" data-key="rank">#<span class="arrow">${st.sort.key === "rank" ? (st.sort.dir > 0 ? "↑" : "↓") : "↕"}</span></span>
         <span class="th-sort ${st.sort.key === "player" ? "sorted" : ""}" data-key="player">Player<span class="arrow">${st.sort.key === "player" ? (st.sort.dir > 0 ? "↑" : "↓") : "↕"}</span></span>
       </th>
-      ${MAPS.map(m => sortHeader(m.id, m.name, st, "num")).join("")}
-      ${sortHeader("avg", "Average", st, "num")}
+      ${MAPS.map(m => sortHeader(m.id, m.name, st, "num map-col")).join("")}
+      ${sortHeader("avg", "Average", st, "num avg-col")}
       ${sortHeader("total", "Total", st, "num")}
       ${sortHeader("tier", "Rank", st, "center")}
     </tr>`;
@@ -312,12 +320,12 @@
         const e = boardRank[m.id][keyOf(r.player)];
         const wrVideo = (D.records[0].videos || [])[i];
         const isWr = m.wr.player === r.player && r.times[i] === m.wr.time;
-        return timeCell(m, r.times[i], e ? e.rank : null, state.colour, "", isWr ? wrVideo : null);
+        return timeCell(m, r.times[i], e ? e.rank : null, state.colour, "map-col", isWr ? wrVideo : null);
       }).join("");
       return `<tr class="${r.rank <= 3 ? "podium podium-" + r.rank : ""}">
         <td class="sticky-col col-player"><span class="pc"><span class="rank">${r.rank}</span>${playerLink(r.player)}</span></td>
         ${cells}
-        <td class="t num">${fmt(r.avg)}</td>
+        <td class="t num avg-col">${fmt(r.avg)}</td>
         <td class="t num best">${fmt(r.total)}</td>
         <td class="center">${badge(r.tier)}</td>
       </tr>`;
@@ -347,7 +355,7 @@
                 <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
               <a class="btn btn-ghost" href="#/builder">Build a custom board</a>
-              <a class="btn btn-ghost" href="#/ranks">Rank times</a>
+              <a class="btn btn-ghost" href="#/ranks">Ranks</a>
             </div>
           </div>
           <aside class="hero-side">
@@ -387,9 +395,17 @@
               <button class="btn btn-ghost" id="show-all" type="button">Show all</button>
             </div>
             <div class="table-wrap scroll-y" id="overall-host"></div>
-            ${legend()}
+            <p class="mobile-note">Per-map times are hidden on small screens — open any map below for the full board.</p>
           </div>
           <p class="footnote">Champion = 1st on a map · Elite = top 6 on a map · Legend and below are earned by beating the tier time. Overall rank also requires the matching total time.</p>
+        </section>
+
+        <section class="section">
+          <div class="section-head">
+            <div><p class="eyebrow">Rank key</p><h2>Rank list</h2></div>
+            <a class="btn btn-ghost" href="#/ranks">All rank times →</a>
+          </div>
+          ${rankList()}
         </section>
 
         <section class="section">
@@ -473,21 +489,23 @@
         <p class="eyebrow">Official boards</p>
         <h1>Map leaderboards</h1>
         <p class="sub">All ${MAPS.length} official Glide maps. Each board is ranked by time, with every entry colour-coded against that map's rank thresholds.</p>
+        <p class="footnote">Record dates logged: ${D.meta.recordDateCount} of ${D.meta.recordDateTotal}. Missing dates show as —.</p>
       </div>
       <div class="map-grid">${MAPS.map(mapCard).join("")}</div>
       <section class="section">
         <div class="section-head"><div><p class="eyebrow">Fastest times</p><h2>World record summary</h2></div>
-          <a class="btn btn-ghost" href="#/ranks">Rank times →</a></div>
+          <a class="btn btn-ghost" href="#/ranks">Ranks →</a></div>
         ${tableWrap(`<table class="grid"><thead><tr>
-          <th class="col-rank">#</th><th>Map</th><th>Pack</th><th>World record</th><th>Holder</th><th class="num">Times set</th><th>Rank times</th>
+          <th class="col-rank hide-sm">#</th><th>Map</th><th class="hide-sm">Pack</th><th>World record</th><th class="hide-sm">Holder</th><th>Set</th><th class="num hide-sm">Times logged</th><th class="hide-sm">Rank tier</th>
         </tr></thead><tbody>${MAPS.map((m, i) => `<tr>
-          <td class="rank">${i + 1}</td>
+          <td class="rank hide-sm">${i + 1}</td>
           <td><a class="player-link" href="#/map/${m.id}"><span class="pname" style="font-weight:600">${esc(m.name)}</span></a></td>
-          <td class="muted">${esc(PACK_LABEL[m.pack] || "Official")}</td>
+          <td class="muted hide-sm">${esc(PACK_LABEL[m.pack] || "Official")}</td>
           <td class="t best">${fmt(m.wr.time)}</td>
-          <td>${playerLink(m.wr.player)}</td>
-          <td class="num mono dim">${D.boards[m.id].length}</td>
-          <td>${badge("Champion")}</td>
+          <td class="hide-sm">${playerLink(m.wr.player)}</td>
+          <td class="mono dim">${m.setDate ? fmtDate(m.setDate) : "—"}</td>
+          <td class="num mono dim hide-sm">${D.boards[m.id].length}</td>
+          <td class="hide-sm">${badge("Champion")}</td>
         </tr>`).join("")}</tbody></table>`)}
       </section>
     </div>`;
@@ -507,7 +525,7 @@
         <td class="sticky-col col-player"><span class="pc"><span class="rank">${e.rank}</span>${playerLink(e.player)}</span></td>
         ${timeCell(map, e.time, e.rank, state.colour, "", e.rank === 1 ? wrVideo : null)}
         <td class="gap ${gap === 0 ? "zero" : ""}">${fmtGap(gap)}</td>
-        <td>${badge(tier)}</td>
+        <td class="tier-col">${badge(tier)}</td>
       </tr>`;
     }).join("");
 
@@ -520,6 +538,7 @@
         <p class="eyebrow">${esc(PACK_LABEL[map.pack] || "Official map")} · ${entries.length} recorded times</p>
         <h1>${esc(map.name)}</h1>
         <p class="sub">Full leaderboard for ${esc(map.name)}. Colour marks the rank tier of each run; the gap column shows how far it sits from the world record.</p>
+        <p class="footnote">World record ${fmt(wr.time)} by ${esc(wr.player)} · ${map.setDate ? `set ${fmtDate(map.setDate)}` : "set date not recorded"}</p>
       </div>
       <div class="dual">
         <div>
@@ -527,7 +546,7 @@
             <div class="card-head"><h3>${esc(map.name)} leaderboard</h3>
               <span class="hint">${entries.length} players · video proven</span></div>
             ${tableWrap(`<table class="grid"><thead><tr>
-              <th class="sticky-col col-player">Player</th><th>Time</th><th>Gap</th><th>Rank tier</th>
+              <th class="sticky-col col-player">Player</th><th>Time</th><th>Gap</th><th class="tier-col">Rank tier</th>
             </tr></thead><tbody>${rows}</tbody></table>`, { scrollY: true })}
             ${legend()}
           </div>
@@ -539,6 +558,7 @@
             <p class="label">World record</p>
             <p class="time">${fmt(wr.time)}</p>
             <p class="holder">held by <b>${esc(wr.player)}</b></p>
+            <p class="setdate">${map.setDate ? `Set ${fmtDate(map.setDate)}` : "Set date not recorded"}</p>
             <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               ${badge("Champion")}
               ${wrVideo ? `<a class="btn btn-ghost" style="padding:6px 10px;font-size:11.5px" href="${esc(wrVideo)}" target="_blank" rel="noopener">Watch the run</a>` : ""}
@@ -595,7 +615,7 @@
         <td class="sticky-col col-player"><span class="pc"><span class="rank">${e.rank}</span>${playerLink(e.player)}</span></td>
         ${timeCell(c, e.time, e.rank, state.colour, "", e.video, false)}
         <td class="gap ${gap === 0 ? "zero" : ""}">${fmtGap(gap)}</td>
-        <td>${badge(tier)}</td>
+        <td class="tier-col">${badge(tier)}</td>
       </tr>`;
     }).join("");
     const openSlots = Math.max(0, 10 - c.entries.length);
@@ -609,13 +629,14 @@
         <p class="eyebrow">Community map · ${c.entries.length} of 10 slots filled</p>
         <h1>${esc(c.name)}</h1>
         <p class="sub">Community leaderboard for ${esc(c.name)}. Rank tiers start at Legend and are earned purely on time.</p>
+        <p class="footnote">${top ? `Community record ${fmt(top.time)} by ${esc(top.player)} · ${c.setDate ? `set ${fmtDate(c.setDate)}` : "set date not recorded"}` : "No record set yet."}</p>
       </div>
       <div class="dual">
         <div>
           <div class="card">
             <div class="card-head"><h3>${esc(c.name)} leaderboard</h3><span class="hint">Top 10 slots</span></div>
             ${tableWrap(`<table class="grid"><thead><tr>
-              <th class="sticky-col col-player">Player</th><th>Time</th><th>Gap</th><th>Rank tier</th>
+              <th class="sticky-col col-player">Player</th><th>Time</th><th>Gap</th><th class="tier-col">Rank tier</th>
             </tr></thead><tbody>${rows}</tbody></table>`)}
             ${legend()}
           </div>
@@ -627,6 +648,7 @@
             <p class="label">Community record</p>
             <p class="time">${fmt(top ? top.time : null)}</p>
             <p class="holder">${top ? `held by <b>${esc(top.player)}</b>` : "slot open"}</p>
+            <p class="setdate">${c.setDate ? `Set ${fmtDate(c.setDate)}` : "Set date not recorded"}</p>
             <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               ${badge("Legend")}
               ${recVideo ? `<a class="btn btn-ghost" style="padding:6px 10px;font-size:11.5px" href="${esc(recVideo)}" target="_blank" rel="noopener">Watch the run</a>` : ""}
@@ -643,6 +665,31 @@
     </div>`;
   }
 
+  function rankList() {
+    const counts = {};
+    D.overall.forEach(r => { if (r.tier) counts[r.tier] = (counts[r.tier] || 0) + 1; });
+    const desc = {
+      Champion: "1st on a map, and 1st in overall time",
+      Elite: "Top 6 on a map, with at least five Elite times",
+      Legend: "Beat the Legend time on each map and the Legend total",
+      Master: "Beat the Master time on each map and the Master total",
+      Expert: "Beat the Expert time on each map and the Expert total",
+      Pro: "Beat the Pro time on each map and the Pro total",
+      Skilled: "Beat the Skilled time on each map and the Skilled total",
+      Intermediate: "Beat the Intermediate time and total",
+      Beginner: "Beat the Beginner time and total",
+    };
+    return `<div class="rank-list">${TIERS.map(t => {
+      const n = counts[t.name] || 0;
+      return `<div class="rank-row" style="--c:${t.color};--tc:${mix(t.color, "#ffffff", 0.45)}">
+        <i class="sw"></i>
+        <span class="rn">${esc(t.name)}</span>
+        <span class="rd">${esc(desc[t.name] || "")}</span>
+        <span class="rc">${n}<small>${n === 1 ? "player" : "players"}</small></span>
+      </div>`;
+    }).join("")}</div>`;
+  }
+
   /* ------------------------------------------------------------ rank times */
   function viewRanks() {
     const matrix = TIER_NAMES.map(t => {
@@ -657,12 +704,18 @@
     }).join("");
 
     app.innerHTML = `<div class="wrap">
-      ${crumbs([{ label: "Home", href: "#/" }, { label: "Rank times" }])}
+      ${crumbs([{ label: "Home", href: "#/" }, { label: "Ranks" }])}
       <div class="page-head">
-        <p class="eyebrow">Thresholds</p>
-        <h1>Rank times</h1>
+        <p class="eyebrow">Ranks &amp; tiers</p>
+        <h1>Ranks</h1>
         <p class="sub">Beat the listed time on a map to earn that tier. Legend and below also require the matching total time across all ${MAPS.length} maps. Champion and Elite are positional.</p>
       </div>
+      <section class="section-tight">
+        <div class="section-head"><div><p class="eyebrow">Names &amp; colours</p><h2>Rank list</h2></div>
+          <span class="hint">${D.overall.length} ranked players</span></div>
+        ${rankList()}
+      </section>
+      <div class="section-head" style="margin-top:8px"><div><p class="eyebrow">Thresholds</p><h2>Rank times</h2></div></div>
       <div class="table-wrap">
         <table class="grid matrix"><thead><tr>
           <th style="min-width:150px">Rank tier</th>
@@ -722,7 +775,7 @@
       <td class="sticky-col col-player"><span class="pc"><span class="rank">${r.rank}</span>${playerLink(r.player)}</span></td>
       ${MAPS.map(m => {
         const e = boardRank[m.id][keyOf(r.player)];
-        return timeCell(m, r.times[MAPS.indexOf(m)], e ? e.rank : null, state.colour);
+        return timeCell(m, r.times[MAPS.indexOf(m)], e ? e.rank : null, state.colour, "map-col");
       }).join("")}
       <td class="t num">${fmt(r.avg)}</td>
       <td class="t num best">${fmt(r.total)}</td>
@@ -744,7 +797,7 @@
           <div class="card-head"><h3>${esc(pl.name)} leaderboard</h3><span class="hint">${pl.rows.length} players</span></div>
           ${tableWrap(`<table class="grid"><thead><tr>
             <th class="sticky-col col-player">Player</th>
-            ${MAPS.map(m => `<th class="num">${esc(m.name)}</th>`).join("")}
+            ${MAPS.map(m => `<th class="num map-col">${esc(m.name)}</th>`).join("")}
             <th class="num">Average</th><th class="num">Total</th><th class="center">Rank</th>
           </tr></thead><tbody>${rows}</tbody></table>`, { scrollY: true })}
           ${legend()}
@@ -1113,8 +1166,8 @@
         <td class="rank">#${e.rank}</td>
         ${timeCell(m, e.time, e.rank, state.colour, "", wrVideo)}
         <td class="gap ${gap === 0 ? "zero" : ""}">${fmtGap(gap)}</td>
-        <td>${badge(tier)}</td>
-        <td style="min-width:90px"><div class="pbar"><i style="width:${(100 - ratio * 100).toFixed(1)}%;background:${tierColor(tier)}"></i></div></td>
+        <td class="tier-col">${badge(tier)}</td>
+        <td class="hide-sm" style="min-width:90px"><div class="pbar"><i style="width:${(100 - ratio * 100).toFixed(1)}%;background:${tierColor(tier)}"></i></div></td>
       </tr>`;
     }).join("");
 
@@ -1180,7 +1233,7 @@
       <div class="card">
         <div class="card-head"><h3>Official map times</h3><span class="hint">rank · time · gap to WR · tier</span></div>
         ${tableWrap(`<table class="grid"><thead><tr>
-          <th>Map</th><th class="col-rank">Rank</th><th>Time</th><th>Gap</th><th>Rank tier</th><th>Tier progress</th>
+          <th>Map</th><th class="col-rank">Rank</th><th>Time</th><th>Gap</th><th class="tier-col">Rank tier</th><th class="hide-sm">Tier progress</th>
         </tr></thead><tbody>${mapRows}</tbody></table>`)}
         ${legend()}
       </div>
@@ -1351,7 +1404,7 @@
 
   /* ------------------------------------------------------------------ router */
   const NAV_ITEMS = [
-    ["", "Overall"], ["maps", "Maps"], ["custom", "Custom"], ["ranks", "Rank times"],
+    ["", "Overall"], ["maps", "Maps"], ["custom", "Custom"], ["ranks", "Ranks"],
     ["builder", "Builder"], ["platforms", "Platforms"], ["extra", "Extras"], ["info", "Info"],
   ];
 
@@ -1395,7 +1448,7 @@
           title = "Custom maps · Glide Rankings";
         }
         break;
-      case "ranks": viewRanks(); title = "Rank times · Glide Rankings"; break;
+      case "ranks": viewRanks(); title = "Ranks · Glide Rankings"; break;
       case "platforms": viewPlatforms(segments[1]); title = "Platform records · Glide Rankings"; break;
       case "platform": viewPlatforms(segments[1]); title = "Platform records · Glide Rankings"; break;
       case "free": viewFree(); title = "Free maps · Glide Rankings"; break;

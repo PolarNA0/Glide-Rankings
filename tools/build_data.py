@@ -11,6 +11,7 @@ import openpyxl
 SHEET_ID = "1F4foCy9LjcNZoK3yJt4uw80lIQl2aX1FjJ54O2_OBa4"
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "tools" / ".cache" / "sheet.xlsx"
+DATES_FILE = ROOT / "tools" / "record_dates.json"
 OUT = ROOT / "assets" / "js" / "data.js"
 
 TIERS = [
@@ -178,8 +179,17 @@ def parse_player_table(ws, first_row, name_col=2):
     return rows
 
 
+def load_dates():
+    """World-record dates keyed by map name (YYYY-MM-DD), maintained by hand."""
+    if not DATES_FILE.exists():
+        return {}
+    raw = json.loads(DATES_FILE.read_text(encoding="utf-8"))
+    return {k: v for k, v in raw.items() if not k.startswith("_")}
+
+
 def build():
     wb = load_workbook()
+    dates = load_dates()
 
     # ---------------------------------------------------------------- main sheet
     ws = wb["Main times sheet"]
@@ -250,6 +260,7 @@ def build():
             "entries": entries,
             "tiers": {},
             "trailer": link(ws, r, 2),
+            "setDate": dates.get(name),
         })
 
     custom_by_name = {c["name"]: c for c in custom}
@@ -394,6 +405,8 @@ def build():
                 {"role": "Remodeled & automated by", "name": "Commander"},
             ],
             "source": f"https://docs.google.com/spreadsheets/d/{SHEET_ID}",
+            "recordDateCount": sum(1 for n in MAP_NAMES if dates.get(n)),
+            "recordDateTotal": len(MAP_NAMES),
             "tiers": [{"name": t, "color": c} for t, c in TIERS],
             "notes": notes,
         },
@@ -406,6 +419,7 @@ def build():
                     "time": boards[name][0]["time"] if boards[name] else None,
                     "player": boards[name][0]["player"] if boards[name] else None,
                 },
+                "setDate": dates.get(name),
                 "tiers": map_tiers[name],
             }
             for name in MAP_NAMES
