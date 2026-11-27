@@ -88,12 +88,13 @@ p{margin:0}
   display:flex;align-items:center;gap:26px;
 }
 .brand{display:flex;align-items:center;gap:10px;flex:none}
-.brand-mark svg path{stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
+.brand-mark img{width:30px;height:30px;image-rendering:pixelated;filter:drop-shadow(0 1px 3px rgba(0,0,0,.55))}
 .brand-mark{
   width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
-  background:linear-gradient(150deg, rgba(208,4,208,.22), rgba(74,134,232,.18));
-  border:1px solid rgba(208,4,208,.35);color:#f3a7f3;
-  box-shadow:0 0 24px -8px rgba(208,4,208,.8) inset;
+  background:radial-gradient(120% 120% at 30% 20%, rgba(48,52,72,.9), rgba(10,11,18,.95));
+  border:1px solid rgba(208,4,208,.45);
+  box-shadow:0 0 20px -8px rgba(208,4,208,.95), 0 0 24px -14px rgba(74,134,232,.9) inset;
+  overflow:hidden;
 }
 .brand-text{
   font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:.12em;
