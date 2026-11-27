@@ -490,7 +490,9 @@
         <p class="eyebrow">Official boards</p>
         <h1>Map leaderboards</h1>
         <p class="sub">All ${MAPS.length} official Glide maps. Each board is ranked by time, with every entry colour-coded against that map's rank thresholds.</p>
-        <p class="footnote">Record dates logged: ${D.meta.recordDateCount} of ${D.meta.recordDateTotal}. Missing dates show as —.</p>
+        <p class="footnote">${D.meta.recordDateCount >= D.meta.recordDateTotal
+          ? `All ${D.meta.recordDateTotal} record dates logged.`
+          : `Record dates logged: ${D.meta.recordDateCount} of ${D.meta.recordDateTotal}. Missing dates show as —.`}</p>
       </div>
       <div class="map-grid">${MAPS.map(mapCard).join("")}</div>
       <section class="section">
