@@ -22,3 +22,9 @@ Static site for the Official Glide Rankings (Minecraft Glide / legacy console). 
 - Fortress custom placements are re-sorted by time at build time.
 - The `Elytra F.C` label in the custom tier table is aliased to "Elytra Flight Challenge".
 - Free-map rows named `empty` and legacy/experimental tabs are intentionally skipped.
+
+## Pages added on top of the sheet
+- `#/players` is a searchable index of every ranked player; `#/player/:key` is the individual profile (per-map times, tiers, gaps, community results, platform/pack splits).
+- `embed.html?map=<id>` is a standalone world-record badge for third-party use. Map pages expose the snippet plus a copy button (`embedSnippet()` in `app.js`, canonical base in `SITE_BASE`).
+- Social preview card: `assets/img/og.png`, regenerated with `python tools/make_og.py` (Pillow; reads counts from `data.js`). Open Graph tags live in `index.html` and point at the canonical GitHub Pages URL, not relative paths — Discord needs absolute.
+- Overall-board filters (platform, tier) and sort/show-all persist to `localStorage` under `glide.overall`; `overallFiltered()` is the single source of truth for both the table and the row counter.

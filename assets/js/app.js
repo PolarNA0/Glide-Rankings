@@ -115,6 +115,14 @@
     return null;
   }
 
+  const SITE_BASE = "https://polarna0.github.io/Glide-Rankings/";
+
+  function embedSnippet(map, opts = {}) {
+    const w = opts.width || 330;
+    const h = opts.height || 108;
+    return `<iframe src="${SITE_BASE}embed.html?map=${map.id}" width="${w}" height="${h}" style="border:0;border-radius:12px;overflow:hidden" loading="lazy" title="${esc(map.name)} world record"></iframe>`;
+  }
+
   function playerLink(name, opts = {}) {
     const key = keyOf(name);
     const avatar = opts.avatar === false ? "" :
@@ -265,10 +273,26 @@
   }
 
   /* ------------------------------------------------------------- home view */
+  const savedOverall = (() => {
+    try { return JSON.parse(localStorage.getItem("glide.overall") || "{}") || {}; }
+    catch { return {}; }
+  })();
+  const DEFAULT_SORT = { key: "rank", dir: 1 };
   const state = {
     colour: localStorage.getItem("glide.colour") !== "off",
-    overall: { q: "", sort: { key: "rank", dir: 1 }, showAll: false },
+    overall: {
+      q: "",
+      sort: savedOverall.sort && savedOverall.sort.key ? savedOverall.sort : { ...DEFAULT_SORT },
+      showAll: !!savedOverall.showAll,
+      platform: savedOverall.platform || "all",
+      tier: savedOverall.tier || "any",
+    },
   };
+
+  function saveOverall() {
+    const { sort, showAll, platform, tier } = state.overall;
+    localStorage.setItem("glide.overall", JSON.stringify({ sort, showAll, platform, tier }));
+  }
 
   const SORT_ARROW = { asc: "↑", desc: "↓", none: "↕" };
 
@@ -300,12 +324,29 @@
     });
   }
 
-  function overallTableHtml() {
+  function overallFiltered() {
     const st = state.overall;
     const q = st.q.trim().toLowerCase();
-    const filtered = D.overall.filter(r => !q || r.player.toLowerCase().includes(q));
+    return D.overall.filter(r => {
+      if (q && !r.player.toLowerCase().includes(q)) return false;
+      if (st.platform !== "all") {
+        const p = players.get(keyOf(r.player));
+        if (!p || !p.platform[st.platform]) return false;
+      }
+      if (st.tier !== "any" && r.tier !== st.tier) return false;
+      return true;
+    });
+  }
+
+  function overallTableHtml() {
+    const st = state.overall;
+    const filtered = overallFiltered();
+    if (!filtered.length) {
+      return `<p class="empty-row">No players match these filters.</p>`;
+    }
     const rows = sortRows(filtered, st);
-    const shown = (st.showAll || q) ? rows : rows.slice(0, 20);
+    const narrowed = !!(st.q.trim() || st.platform !== "all" || st.tier !== "any");
+    const shown = (st.showAll || narrowed) ? rows : rows.slice(0, 20);
     const head = `<tr>
       <th class="sticky-col col-player">
         <span class="th-sort ${st.sort.key === "rank" ? "sorted" : ""}" data-key="rank">#<span class="arrow">${st.sort.key === "rank" ? (st.sort.dir > 0 ? "↑" : "↓") : "↕"}</span></span>
@@ -390,9 +431,18 @@
                 <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                 <input id="player-filter" type="search" placeholder="Filter players…" autocomplete="off">
               </label>
+              <select class="select" id="tier-filter" aria-label="Filter by rank tier">
+                <option value="any">Any tier</option>
+                ${TIER_NAMES.map(t => `<option value="${t}">${t}</option>`).join("")}
+              </select>
+              <select class="select" id="platform-filter" aria-label="Filter by platform">
+                <option value="all">All platforms</option>
+                ${Object.values(D.platforms).map(pl => `<option value="${pl.id}">${esc(pl.name)}</option>`).join("")}
+              </select>
               <button class="toggle" id="colour-toggle" type="button" aria-pressed="${state.colour}"><span class="knob"></span>Colour by tier</button>
               <span class="spacer"></span>
               <span class="hint" id="row-count"></span>
+              <button class="btn-link" id="reset-filters" type="button" hidden>Reset</button>
               <button class="btn btn-ghost" id="show-all" type="button">Show all</button>
             </div>
             <div class="table-wrap scroll-y" id="overall-host"></div>
@@ -443,15 +493,22 @@
       </div>`;
 
     const host = document.getElementById("overall-host");
+    const tierSel = document.getElementById("tier-filter");
+    const platSel = document.getElementById("platform-filter");
+    const resetBtn = document.getElementById("reset-filters");
     const draw = () => {
-      host.innerHTML = overallTableHtml();
       const st = state.overall;
-      const q = st.q.trim();
-      const count = q ? D.overall.filter(r => r.player.toLowerCase().includes(q.toLowerCase())).length : D.overall.length;
+      host.innerHTML = overallTableHtml();
+      const count = overallFiltered().length;
       document.getElementById("row-count").textContent = `${count} player${count === 1 ? "" : "s"}`;
+      const narrowed = !!(st.q.trim() || st.platform !== "all" || st.tier !== "any");
       const btn = document.getElementById("show-all");
       btn.textContent = st.showAll ? "Show top 20" : `Show all ${D.overall.length}`;
-      btn.hidden = !!q;
+      btn.hidden = narrowed;
+      tierSel.value = st.tier;
+      platSel.value = st.platform;
+      resetBtn.hidden = !(narrowed || st.showAll ||
+        st.sort.key !== DEFAULT_SORT.key || st.sort.dir !== DEFAULT_SORT.dir);
     };
     host.addEventListener("click", e => {
       const th = e.target.closest("[data-key]");
@@ -460,6 +517,7 @@
       const st = state.overall;
       if (st.sort.key === key) st.sort.dir *= -1;
       else st.sort = { key, dir: 1 };
+      saveOverall();
       draw();
     });
     document.getElementById("player-filter").addEventListener("input", e => {
@@ -468,6 +526,28 @@
     });
     document.getElementById("show-all").addEventListener("click", () => {
       state.overall.showAll = !state.overall.showAll;
+      saveOverall();
+      draw();
+    });
+    tierSel.addEventListener("change", e => {
+      state.overall.tier = e.target.value;
+      saveOverall();
+      draw();
+    });
+    platSel.addEventListener("change", e => {
+      state.overall.platform = e.target.value;
+      saveOverall();
+      draw();
+    });
+    resetBtn.addEventListener("click", () => {
+      const st = state.overall;
+      st.q = "";
+      st.sort = { ...DEFAULT_SORT };
+      st.showAll = false;
+      st.platform = "all";
+      st.tier = "any";
+      document.getElementById("player-filter").value = "";
+      saveOverall();
       draw();
     });
     document.getElementById("colour-toggle").addEventListener("click", e => {
@@ -571,10 +651,35 @@
             <div class="card-head"><h3>Rank times</h3><span class="hint">beat to earn</span></div>
             <div class="card-body" style="padding:6px 16px">${tierList}</div>
             <div class="legend"><span class="legend-item" style="text-transform:none;letter-spacing:0">Champion and Elite are positional (1st, top 6).</span></div>
+            <details class="embed-box" style="padding:0 16px 14px">
+              <summary>Embed this record</summary>
+              <pre id="embed-code">${esc(embedSnippet(map))}</pre>
+              <div class="row">
+                <button class="btn btn-ghost" id="embed-copy" type="button" style="padding:6px 11px;font-size:11.5px">Copy iframe code</button>
+                <a class="btn btn-ghost" href="embed.html?map=${map.id}" target="_blank" rel="noopener" style="padding:6px 11px;font-size:11.5px">Preview badge</a>
+              </div>
+            </details>
           </div>
         </aside>
       </div>
     </div>`;
+
+    const copyBtn = document.getElementById("embed-copy");
+    copyBtn.addEventListener("click", async () => {
+      const code = embedSnippet(map);
+      try {
+        await navigator.clipboard.writeText(code);
+        copyBtn.textContent = "Copied ✓";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById("embed-code"));
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        copyBtn.textContent = "Press Ctrl+C to copy";
+      }
+      setTimeout(() => { copyBtn.textContent = "Copy iframe code"; }, 2200);
+    });
   }
 
   /* ----------------------------------------------------------- custom index */
@@ -1143,6 +1248,61 @@
     });
   }
   /* ------------------------------------------------------------ player page */
+  /* ------------------------------------------------------------ players index */
+  function viewPlayers() {
+    const list = [...players.values()].filter(p => p.overall)
+      .sort((a, b) => a.overall.rank - b.overall.rank);
+    const cards = list.map(p => {
+      const o = p.overall;
+      const played = MAPS.filter(m => p.times[m.id]).length;
+      const wrs = MAPS.filter(m => p.times[m.id] && p.times[m.id].rank === 1).length;
+      const meta = `<b style="color:${tierColor(o.tier)}">${esc(o.tier)}</b>` +
+        (wrs ? ` · ${wrs} WR` : "") +
+        (played < MAPS.length ? ` · ${played}/${MAPS.length} maps` : "");
+      return `<a class="pcard" href="#/player/${encodeURIComponent(p.key)}" data-name="${esc(p.name.toLowerCase())}">
+        <span class="pcard-rank">#${o.rank}</span>
+        <span class="avatar" style="--c:${avatarColor(p.name)}">${esc(initial(p.name))}</span>
+        <span class="pcard-body">
+          <span class="pcard-name">${esc(p.name)}</span>
+          <span class="pcard-meta">${meta}</span>
+        </span>
+      </a>`;
+    }).join("");
+
+    app.innerHTML = `<div class="wrap">
+      ${crumbs([{ label: "Home", href: "#/" }, { label: "Players" }])}
+      <div class="page-head">
+        <p class="eyebrow">${list.length} ranked players</p>
+        <h1>Players</h1>
+        <p class="sub">Every player with an overall standing, ranked by average across the ${MAPS.length} official maps. Open a name for their full profile — per-map times, tiers, gaps and community board results.</p>
+      </div>
+      <div class="toolbar" style="border:1px solid var(--line);border-radius:12px;margin-bottom:14px">
+        <label class="field">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="player-index-filter" type="search" placeholder="Search players…" autocomplete="off">
+        </label>
+        <span class="spacer"></span>
+        <span class="hint" id="player-index-count">${list.length} players</span>
+      </div>
+      <div class="player-grid" id="player-grid">${cards || '<p class="empty-row">No ranked players yet.</p>'}</div>
+    </div>`;
+
+    const input = document.getElementById("player-index-filter");
+    const countEl = document.getElementById("player-index-count");
+    const grid = document.getElementById("player-grid");
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      grid.querySelectorAll(".pcard").forEach(card => {
+        const hit = !q || card.dataset.name.includes(q);
+        card.hidden = !hit;
+        if (hit) shown++;
+      });
+      countEl.textContent = `${shown} player${shown === 1 ? "" : "s"}`;
+      grid.classList.toggle("is-empty", shown === 0);
+    });
+  }
+
   function viewPlayer(key) {
     const p = players.get(String(key || "").toLowerCase());
     if (!p) return viewNotFound("Player not found", "That player is not on any board yet.");
@@ -1203,7 +1363,7 @@
       <div class="kv"><span>12-map estimate</span><b>${fmt(p.free.estimated)}</b></div>` : "";
 
     app.innerHTML = `<div class="wrap">
-      ${crumbs([{ label: "Home", href: "#/" }, { label: "Players" }, { label: p.name }])}
+      ${crumbs([{ label: "Home", href: "#/" }, { label: "Players", href: "#/players" }, { label: p.name }])}
       <div class="page-head" style="display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap">
         <div>
           <p class="eyebrow">${o ? `Overall rank #${o.rank}` : "Community player"}</p>
@@ -1407,7 +1567,7 @@
 
   /* ------------------------------------------------------------------ router */
   const NAV_ITEMS = [
-    ["", "Overall"], ["maps", "Maps"], ["custom", "Custom"], ["ranks", "Ranks"],
+    ["", "Overall"], ["players", "Players"], ["maps", "Maps"], ["custom", "Custom"], ["ranks", "Ranks"],
     ["builder", "Builder"], ["platforms", "Platforms"], ["extra", "Extras"], ["info", "Info"],
   ];
 
@@ -1451,6 +1611,7 @@
           title = "Custom maps · Glide Rankings";
         }
         break;
+      case "players": viewPlayers(); title = "Players · Glide Rankings"; break;
       case "ranks": viewRanks(); title = "Ranks · Glide Rankings"; break;
       case "platforms": viewPlatforms(segments[1]); title = "Platform records · Glide Rankings"; break;
       case "platform": viewPlatforms(segments[1]); title = "Platform records · Glide Rankings"; break;

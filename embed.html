@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Glide world record badge</title>
+<style>
+  :root{
+    --mint:#00ffc6; --pink:#d004d0; --blue:#4a86e8;
+    --line:rgba(74,134,232,.28); --dim:#79839c;
+    --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+    --display:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:transparent;font-family:var(--display);color:#eef2fa;display:grid;place-items:stretch;padding:0}
+  .badge{
+    position:relative;display:flex;flex-direction:column;justify-content:space-between;
+    height:100%;min-height:104px;padding:12px 14px;border-radius:12px;overflow:hidden;
+    text-decoration:none;color:inherit;
+    background:radial-gradient(120% 150% at 0% 0%,rgba(208,4,208,.20),transparent 55%),
+               radial-gradient(120% 150% at 100% 100%,rgba(74,134,232,.18),transparent 55%),
+               linear-gradient(180deg,#0d1017,#080a10);
+    border:1px solid var(--line);
+    box-shadow:0 10px 30px -18px rgba(0,0,0,.9) inset;
+  }
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .map{font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:#b9c6e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag{font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#0a0c12;background:var(--mint);padding:2px 7px;border-radius:999px;flex:none}
+  .time{font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1;margin-top:6px;
+    background:linear-gradient(92deg,#fff,#c9d7ff 55%,#f0a6f0);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .bottom{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:8px}
+  .holder{font-size:11.5px;color:#cfd8ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .holder b{font-weight:600;color:#fff}
+  .set{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);flex:none}
+  .brand{position:absolute;right:12px;top:10px;display:none}
+  @media (min-width:300px){ .brand{display:none} }
+</style>
+</head>
+<body>
+<a class="badge" id="badge" href="https://polarna0.github.io/Glide-Rankings/" target="_blank" rel="noopener">
+  <span class="top"><span class="map" id="map">Loading…</span><span class="tag">World record</span></span>
+  <span class="time" id="time">—</span>
+  <span class="bottom"><span class="holder" id="holder"></span><span class="set" id="set"></span></span>
+</a>
+<script src="assets/js/data.js"></script>
+<script>
+(() => {
+  const D = window.GLIDE_DATA;
+  if (!D) return;
+  const params = new URLSearchParams(location.search);
+  const id = (params.get("map") || "").toLowerCase();
+  const map = D.maps.find(m => m.id === id);
+
+  const fmt = t => {
+    const s = (t / 1000);
+    const m = Math.floor(s / 60);
+    const rest = (s - m * 60).toFixed(3).padStart(6, "0");
+    return `${m}:${rest}`;
+  };
+  const fmtDate = iso => {
+    const d = new Date(iso + "T00:00:00");
+    return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  };
+
+  const badge = document.getElementById("badge");
+  if (!map) {
+    const best = D.overall && D.overall[0];
+    document.getElementById("map").textContent = "Official Glide Rankings";
+    document.getElementById("time").textContent = D.overall ? `${D.overall.length} players` : "—";
+    document.getElementById("holder").innerHTML = best ? `Best average <b>${best.player}</b>` : "";
+    document.getElementById("set").textContent = `${D.maps.length} maps`;
+    badge.href = "https://polarna0.github.io/Glide-Rankings/";
+    document.title = "Official Glide Rankings";
+    return;
+  }
+
+  document.getElementById("map").textContent = map.name;
+  document.getElementById("time").textContent = fmt(map.wr.time);
+  document.getElementById("holder").innerHTML = `held by <b>${map.wr.player.replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]))}</b>`;
+  document.getElementById("set").textContent = map.setDate ? fmtDate(map.setDate) : "";
+  badge.href = `https://polarna0.github.io/Glide-Rankings/#/map/${map.id}`;
+  document.title = `${map.name} WR ${fmt(map.wr.time)}`;
+})();
+</script>
+</body>
+</html>
