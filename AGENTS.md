@@ -34,3 +34,6 @@ Static site for the Official Glide Rankings (Minecraft Glide / legacy console). 
 - `tools/time_overrides.json` holds hand-maintained time corrections (`{player: {map: "m:ss.mmm"}}`), applied in `build_data.py` after the boards are parsed. Everything derived for those players is then recomputed: map ranks, overall total/average/rank/tier (tier from the `overallTiers` thresholds), `wrs`, PB-gap diffs and DLC pack splits. Rebuilding is idempotent, so leaving a value in the file after the sheet catches up is harmless.
 - Free-map-tab players are merged into the Cavern/Temple/Canyon boards at build time, so they rank there and appear on map pages. They stay out of `D.overall` (no 12-map total), which is why the app still marks them "free map board only".
 - The `gaps` tab is deliberately **not** re-sorted: its ranks are authored, its first row is a `World Record` placeholder (rank 0), and its ranks don't follow diff totals.
+
+## Announcement style
+- Update posts open with `**Glide Rankings update vNN**` and use `•` bullets. No trailing "no world records changed" disclaimer and no bare site link at the end — only mention world records when one actually changed.
