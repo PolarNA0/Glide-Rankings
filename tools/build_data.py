@@ -454,6 +454,20 @@ def build():
             per_map[name] = hit
 
         vals = [per_map[n]["time"] if per_map[n] else None for n in MAP_NAMES]
+
+        # free-map tab row: these players only have three maps, so they never reach
+        # the 12-map branches below
+        for row in free_rows:
+            if keyof(row["player"]) != k:
+                continue
+            old_total = row["total"]
+            for i, name in enumerate(FREE_MAPS):
+                if name in overrides[k][1]:
+                    row["times"][i] = overrides[k][1][name]
+            row["total"] = sum(t for t in row["times"] if t is not None)
+            if old_total and row["total"] and row.get("estimated"):
+                row["estimated"] = int(round(row["estimated"] * row["total"] / old_total))
+
         if all(v is not None for v in vals):
             wrs = sum(1 for n in MAP_NAMES if per_map[n]["rank"] == 1)
 
@@ -484,14 +498,6 @@ def build():
                     dlc_row[pack] = sum(pack_times) if all(t is not None for t in pack_times) else None
                 packs = [dlc_row[p] for p in PACKS]
                 dlc_row["total"] = sum(packs) if all(p is not None for p in packs) else None
-
-        for row in free_rows:
-            if keyof(row["player"]) != k:
-                continue
-            for i, name in enumerate(FREE_MAPS):
-                if name in overrides[k][1]:
-                    row["times"][i] = overrides[k][1][name]
-            row["total"] = sum(t for t in row["times"] if t is not None)
 
     # overall follows total time; the gaps tab keeps its authored order (its ranks are
     # not sorted by diff total, and its first row is the World Record placeholder)
