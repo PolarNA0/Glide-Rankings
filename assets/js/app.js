@@ -396,7 +396,7 @@
               <button class="btn btn-ghost" id="show-all" type="button">Show all</button>
             </div>
             <div class="table-wrap scroll-y" id="overall-host"></div>
-            <p class="mobile-note">Per-map times are hidden on small screens — open any map below for the full board.</p>
+            <p class="mobile-note">Swipe the table sideways for per-map times — the player column stays pinned.</p>
           </div>
           <p class="footnote">Champion = 1st on a map · Elite = top 6 on a map · Legend and below are earned by beating the tier time. Overall rank also requires the matching total time.</p>
         </section>
