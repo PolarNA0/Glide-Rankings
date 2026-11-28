@@ -167,7 +167,21 @@
     });
   });
   D.gaps.forEach(g => { getPlayer(g.player).gap = g; });
-  D.freeMaps.rows.forEach(r => { getPlayer(r.player).free = r; });
+  const FREE_MAP_IDS = D.freeMaps.maps
+    .map(name => (MAPS.find(m => m.name === name) || {}).id)
+    .filter(Boolean);
+  const FREE_ONLY = {};   // mapId -> key -> time (players only tracked on the free board)
+  D.freeMaps.rows.forEach(r => {
+    const p = getPlayer(r.player);
+    p.free = r;
+    p.freeOnly = {};
+    FREE_MAP_IDS.forEach((id, i) => {
+      const t = r.times[i];
+      if (t == null || p.times[id]) return;
+      p.freeOnly[id] = t;
+      (FREE_ONLY[id] = FREE_ONLY[id] || {})[p.key] = t;
+    });
+  });
   D.dlc.rows.forEach(r => { getPlayer(r.player).dlc = r; });
   Object.values(D.platforms).forEach(pl => {
     pl.rows.forEach(r => { getPlayer(r.player).platform[pl.id] = r; });
@@ -1103,11 +1117,16 @@
   function builderRows() {
     const ids = [...builder.selected];
     const keys = new Set();
-    ids.forEach(id => Object.keys(builderIndex(id) || {}).forEach(k => keys.add(k)));
+    ids.forEach(id => {
+      Object.keys(builderIndex(id) || {}).forEach(k => keys.add(k));
+      Object.keys(FREE_ONLY[id] || {}).forEach(k => keys.add(k));
+    });
     const rows = [...keys].map(k => {
       const times = ids.map(id => {
         const e = (builderIndex(id) || {})[k];
-        return e ? e.time : null;
+        if (e) return e.time;
+        const t = FREE_ONLY[id] && FREE_ONLY[id][k];
+        return t == null ? null : t;
       });
       const got = times.filter(t => t != null).length;
       const total = times.reduce((n, t) => n + (t || 0), 0);
@@ -1250,17 +1269,22 @@
   /* ------------------------------------------------------------ player page */
   /* ------------------------------------------------------------ players index */
   function viewPlayers() {
-    const list = [...players.values()].filter(p => p.overall)
+    const ranked = [...players.values()].filter(p => p.overall)
       .sort((a, b) => a.overall.rank - b.overall.rank);
+    const freeOnly = [...players.values()].filter(p => !p.overall && p.free)
+      .sort((a, b) => a.free.total - b.free.total);
+    const list = [...ranked, ...freeOnly];
     const cards = list.map(p => {
       const o = p.overall;
-      const played = MAPS.filter(m => p.times[m.id]).length;
+      const played = MAPS.filter(m => p.times[m.id] || (p.freeOnly && p.freeOnly[m.id] != null)).length;
       const wrs = MAPS.filter(m => p.times[m.id] && p.times[m.id].rank === 1).length;
-      const meta = `<b style="color:${tierColor(o.tier)}">${esc(o.tier)}</b>` +
-        (wrs ? ` · ${wrs} WR` : "") +
-        (played < MAPS.length ? ` · ${played}/${MAPS.length} maps` : "");
+      const meta = o
+        ? `<b style="color:${tierColor(o.tier)}">${esc(o.tier)}</b>` +
+          (wrs ? ` · ${wrs} WR` : "") +
+          (played < MAPS.length ? ` · ${played}/${MAPS.length} maps` : "")
+        : `<b style="color:#00ffc6">Free map board</b> · ${played}/${MAPS.length} maps`;
       return `<a class="pcard" href="#/player/${encodeURIComponent(p.key)}" data-name="${esc(p.name.toLowerCase())}">
-        <span class="pcard-rank">#${o.rank}</span>
+        <span class="pcard-rank">${o ? "#" + o.rank : "—"}</span>
         <span class="avatar" style="--c:${avatarColor(p.name)}">${esc(initial(p.name))}</span>
         <span class="pcard-body">
           <span class="pcard-name">${esc(p.name)}</span>
@@ -1272,9 +1296,9 @@
     app.innerHTML = `<div class="wrap">
       ${crumbs([{ label: "Home", href: "#/" }, { label: "Players" }])}
       <div class="page-head">
-        <p class="eyebrow">${list.length} ranked players</p>
+        <p class="eyebrow">${ranked.length} ranked players${freeOnly.length ? ` · ${freeOnly.length} free-map only` : ""}</p>
         <h1>Players</h1>
-        <p class="sub">Every player with an overall standing, ranked by average across the ${MAPS.length} official maps. Open a name for their full profile — per-map times, tiers, gaps and community board results.</p>
+        <p class="sub">Every player with an overall standing, ranked by average across the ${MAPS.length} official maps${freeOnly.length ? ", followed by players tracked only on the free map board" : ""}. Open a name for their full profile — per-map times, tiers, gaps and community board results.</p>
       </div>
       <div class="toolbar" style="border:1px solid var(--line);border-radius:12px;margin-bottom:14px">
         <label class="field">
@@ -1307,8 +1331,10 @@
     const p = players.get(String(key || "").toLowerCase());
     if (!p) return viewNotFound("Player not found", "That player is not on any board yet.");
     const o = p.overall;
-    const played = MAPS.filter(m => p.times[m.id]);
-    const computedTotal = played.reduce((n, m) => n + p.times[m.id].time, 0);
+    const freeOnly = p.freeOnly || {};
+    const timeOf = m => (p.times[m.id] ? p.times[m.id].time : freeOnly[m.id] != null ? freeOnly[m.id] : null);
+    const played = MAPS.filter(m => timeOf(m) != null);
+    const computedTotal = played.reduce((n, m) => n + timeOf(m), 0);
     const total = o ? o.total : (played.length ? computedTotal : null);
     const avg = o ? o.avg : (played.length ? computedTotal / played.length : null);
     const wrCount = MAPS.filter(m => p.times[m.id] && p.times[m.id].rank === 1).length +
@@ -1318,7 +1344,20 @@
 
     const mapRows = MAPS.map((m, i) => {
       const e = p.times[m.id];
-      if (!e) return `<tr><td style="font-weight:600">${esc(m.name)}</td><td class="dim">—</td><td class="dim">—</td><td class="dim">—</td><td>${badge(null)}</td><td></td></tr>`;
+      if (!e) {
+        if (freeOnly[m.id] == null) return `<tr><td style="font-weight:600">${esc(m.name)}</td><td class="dim">—</td><td class="dim">—</td><td class="dim">—</td><td>${badge(null)}</td><td></td></tr>`;
+        const ftime = freeOnly[m.id];
+        const fgap = ftime - m.wr.time;
+        const ftier = tierForTime(m, ftime, null, false);
+        return `<tr>
+          <td><a href="#/map/${m.id}" style="font-weight:600">${esc(m.name)}</a></td>
+          <td class="dim" title="Only tracked on the free map board">free</td>
+          ${timeCell(m, ftime, null, state.colour)}
+          <td class="gap">${fmtGap(fgap)}</td>
+          <td class="tier-col">${badge(ftier)}</td>
+          <td class="hide-sm"></td>
+        </tr>`;
+      }
       const tier = tierForTime(m, e.time, e.rank);
       const gap = e.time - m.wr.time;
       const span = (m.tiers.Beginner || m.wr.time) - m.wr.time;
@@ -1366,28 +1405,29 @@
       ${crumbs([{ label: "Home", href: "#/" }, { label: "Players", href: "#/players" }, { label: p.name }])}
       <div class="page-head" style="display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap">
         <div>
-          <p class="eyebrow">${o ? `Overall rank #${o.rank}` : "Community player"}</p>
+          <p class="eyebrow">${o ? `Overall rank #${o.rank}` : p.free ? "Free map board player" : "Community player"}</p>
           <h1 style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
             <span class="avatar" aria-hidden="true" style="width:46px;height:46px;border-radius:14px;font-size:19px;--c:${avatarColor(p.name)}">${esc(initial(p.name))}</span>
             ${esc(p.name)}
           </h1>
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             ${o ? badge(o.tier) : badge(null)}
+            ${!o && p.free ? `<span class="badge sm" style="--bc:rgba(0,255,198,.45);--bb:rgba(0,255,198,.1);--bf:#00ffc6">Free map board only</span>` : ""}
             <span class="badge sm" style="--bc:rgba(74,134,232,.5);--bb:rgba(74,134,232,.12);--bf:#a9c6ff">${played.length}/${MAPS.length} maps</span>
             ${wrCount ? `<span class="badge sm" style="--bc:rgba(208,4,208,.5);--bb:rgba(208,4,208,.12);--bf:#f3b3f3">${wrCount} world record${wrCount === 1 ? "" : "s"}</span>` : ""}
             ${channel ? `<a class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px" href="${esc(channel)}" target="_blank" rel="noopener">YouTube channel ↗</a>` : ""}
           </div>
         </div>
         <div style="text-align:right">
-          <p class="dim" style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:700">Total time</p>
+          <p class="dim" style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:700">${!o && p.free ? "Free map total" : "Total time"}</p>
           <p class="t" style="font-size:30px;font-weight:700">${fmt(total)}</p>
         </div>
       </div>
 
       <div class="stat-grid" style="margin-bottom:18px">
         <div class="stat" style="--c:#d004d0"><b>${o ? "#" + o.rank : "—"}</b><span>Overall rank</span></div>
-        <div class="stat" style="--c:#4a86e8"><b>${fmt(avg)}</b><span>Time average</span></div>
-        <div class="stat" style="--c:#00ffc6"><b>${fmt(total)}</b><span>Total time</span></div>
+        <div class="stat" style="--c:#4a86e8"><b>${fmt(avg)}</b><span>${!o && p.free ? "Free map average" : "Time average"}</span></div>
+        <div class="stat" style="--c:#00ffc6"><b>${fmt(total)}</b><span>${!o && p.free ? "Free map total" : "Total time"}</span></div>
         <div class="stat" style="--c:#8dff00"><b>${played.length}/${MAPS.length}</b><span>Maps played</span></div>
         <div class="stat" style="--c:#f2b609"><b>${wrCount}</b><span>World records</span></div>
         <div class="stat" style="--c:#e64f32"><b>${gapTotal != null ? fmtGap(gapTotal) : "—"}</b><span>PB gap total</span></div>
