@@ -578,6 +578,7 @@ def build():
             "title": "Official Glide Rankings",
             "subtitle": "Video-proven world records for Minecraft Glide",
             "credits": [
+                {"role": "Web port by", "name": "Polar"},
                 {"role": "Created by", "name": "Silvy"},
                 {"role": "Managed by", "name": "HiyuChiyu"},
                 {"role": "Remodeled & automated by", "name": "Commander"},
