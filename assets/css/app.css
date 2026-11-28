@@ -574,7 +574,14 @@ table.grid .sticky-col{left:0}
 
 /* ------------------------------------------------------------- small screens */
 @media (max-width:720px){
-  .ticker{display:none}
+  .ticker{
+    margin-top:16px;padding:7px 0;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);
+  }
+  .ticker-track{animation-duration:110s}
+  .ticker-item{padding:0 13px;font-size:10px;gap:7px}
+  .ticker-item .mono{font-size:11px}
   .hero{padding:28px 0 12px}
   .hero-grid{gap:16px}
   .hero h1{font-size:clamp(34px,11vw,46px)}
