@@ -1,0 +1,5 @@
+{
+  "_note": "Per-platform player times, filled in by admins. Shape: {\"records\": {platform: {map: \"m:ss.mmm\"}}, \"boards\": {platform: {player: {map: \"m:ss.mmm\"}}}}. Platforms: xbox, ps4, wiiu, cemu. Anything left empty falls back to the sheet, which only has combined overall PBs.",
+  "records": {},
+  "boards": {}
+}

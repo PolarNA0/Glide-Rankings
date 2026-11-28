@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build assets/js/data.js from the official Glide rankings spreadsheet."""
+import hashlib
 import json
 import re
 import sys
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "tools" / ".cache" / "sheet.xlsx"
 DATES_FILE = ROOT / "tools" / "record_dates.json"
 OVERRIDES_FILE = ROOT / "tools" / "time_overrides.json"
+PLATFORM_FILE = ROOT / "tools" / "platform_times.json"
 OUT = ROOT / "assets" / "js" / "data.js"
 
 TIERS = [
@@ -30,6 +32,12 @@ TIER_NAMES = [t for t, _ in TIERS]
 MAP_NAMES = ["Cavern", "Kraken", "Yeti", "Dragon", "Temple", "Shrunk",
              "Mobs", "Body", "Canyon", "Excalibur", "Icarus", "Celts"]
 FREE_MAPS = ["Cavern", "Temple", "Canyon"]
+PLATFORMS = [
+    ("xbox", "Xbox", "xbox-ps", "Xbox"),
+    ("ps4", "PlayStation", "xbox-ps", "PS4"),
+    ("wiiu", "Wii U", "wiiu", "Wii U"),
+    ("cemu", "Wii U (Cemu)", "wiiu", None),
+]
 PACKS = {
     "free": ["Cavern", "Temple", "Canyon"],
     "dlc1": ["Kraken", "Yeti", "Dragon"],
@@ -206,6 +214,26 @@ def load_overrides():
         if parsed:
             out[keyof(player)] = (player, parsed)
     return out
+
+
+def load_platform_times():
+    """Hand-entered per-platform records and player times (empty by default)."""
+    if not PLATFORM_FILE.exists():
+        return {}, {}
+    raw = json.loads(PLATFORM_FILE.read_text(encoding="utf-8"))
+    records = {}
+    for pid, maps in (raw.get("records") or {}).items():
+        parsed = {m: to_ms(t) for m, t in maps.items()}
+        records[pid] = {m: v for m, v in parsed.items() if v is not None}
+    boards = {}
+    for pid, players in (raw.get("boards") or {}).items():
+        boards[pid] = {}
+        for player, maps in players.items():
+            parsed = {m: to_ms(t) for m, t in maps.items()}
+            parsed = {m: v for m, v in parsed.items() if v is not None}
+            if parsed:
+                boards[pid][player] = parsed
+    return records, boards
 
 
 def rank_board(rows):
@@ -508,6 +536,42 @@ def build():
     for i, r in enumerate(free_rows, 1):
         r["rank"] = i
 
+    # ------------------------------------------------------- per-platform boards
+    record_overrides, platform_boards_in = load_platform_times()
+    for pid, _, tab, label in PLATFORMS:
+        if not label or pid not in record_overrides:
+            continue
+        for rec in platforms[tab]["records"]:
+            if rec["label"] != label:
+                continue
+            for i, name in enumerate(MAP_NAMES):
+                if name in record_overrides[pid]:
+                    rec["times"][i] = record_overrides[pid][name]
+            filled = [t for t in rec["times"] if t is not None]
+            rec["total"] = sum(filled) if filled else None
+            rec["avg"] = int(round(rec["total"] / len(filled))) if filled else None
+
+    platform_meta = []
+    for pid, label, tab, rec_label in PLATFORMS:
+        rows = []
+        for player, maps in platform_boards_in.get(pid, {}).items():
+            times = [maps.get(n) for n in MAP_NAMES]
+            filled = [t for t in times if t is not None]
+            if not filled:
+                continue
+            rows.append({"player": player, "times": times,
+                         "maps": len(filled), "total": sum(filled)})
+        rows.sort(key=lambda r: r["total"])
+        for i, r in enumerate(rows, 1):
+            r["rank"] = i
+        plat_records = next((rec for rec in platforms[tab]["records"]
+                             if rec_label and rec["label"] == rec_label), None)
+        platform_meta.append({
+            "id": pid, "label": label, "rows": rows,
+            "records": plat_records,
+            "group": platforms[tab]["name"], "group_id": tab,
+        })
+
     # ------------------------------------------------------------------- assemble
     data = {
         "meta": {
@@ -545,6 +609,12 @@ def build():
         "custom": custom,
         "extra": extra,
         "platforms": platforms,
+        "platformMeta": platform_meta,
+        "files": {
+            "time_overrides": OVERRIDES_FILE.read_text(encoding="utf-8") if OVERRIDES_FILE.exists() else "{}",
+            "platform_times": PLATFORM_FILE.read_text(encoding="utf-8") if PLATFORM_FILE.exists() else "{}",
+            "record_dates": DATES_FILE.read_text(encoding="utf-8") if DATES_FILE.exists() else "{}",
+        },
         "freeMaps": {
             "maps": FREE_MAPS,
             "rows": free_rows,
@@ -563,7 +633,13 @@ def build():
         encoding="utf-8",
     )
 
-    print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.1f} KB)")
+    stamp = hashlib.sha1(OUT.read_bytes()).hexdigest()[:10]
+    index = ROOT / "index.html"
+    html = index.read_text(encoding="utf-8")
+    html, n = re.subn(r"data\.js\?v=[0-9a-f]+", f"data.js?v={stamp}", html)
+    index.write_text(html, encoding="utf-8")
+
+    print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.1f} KB)  data.js?v={stamp} ({n} refs)")
     print(f"players: {len(overall)}  maps: {len(MAP_NAMES)}  "
           f"custom: {len(custom)}  extra: {len(extra)}  "
           f"platform rows: {[len(p['rows']) for p in platforms.values()]}  "

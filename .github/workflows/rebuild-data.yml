@@ -1,0 +1,42 @@
+name: Rebuild data
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/time_overrides.json"
+      - "tools/platform_times.json"
+      - "tools/record_dates.json"
+      - "tools/build_data.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build deps
+        run: pip install --quiet openpyxl
+
+      - name: Rebuild assets/js/data.js
+        run: python tools/build_data.py
+
+      - name: Commit regenerated data
+        run: |
+          if git diff --quiet -- assets/js/data.js index.html; then
+            echo "No data change - nothing to commit."
+            exit 0
+          fi
+          git config user.name "glide-rankings-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add assets/js/data.js index.html
+          git commit -m "Rebuild site data from tools/*.json"
+          git push

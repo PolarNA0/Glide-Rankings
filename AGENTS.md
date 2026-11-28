@@ -37,3 +37,15 @@ Static site for the Official Glide Rankings (Minecraft Glide / legacy console). 
 
 ## Announcement style
 - Update posts open with `**Glide Rankings update vNN**` and use `•` bullets. No trailing "no world records changed" disclaimer and no bare site link at the end — only mention world records when one actually changed.
+
+## Editing times without an agent
+- `#/admin` (PIN `1357`, stored in `sessionStorage`) opens a JSON editor for `tools/time_overrides.json` and `tools/platform_times.json`. Publishing commits both files through the GitHub Contents API using a fine-grained token (`Contents: read and write`) that the admin pastes once; it lives in `localStorage["glide.gh"]` and is never committed. The PIN is a UI gate only — the token is the real authority, and the panel says so.
+- `.github/workflows/rebuild-data.yml` reruns `tools/build_data.py` when those JSON files change, then commits `assets/js/data.js` and `index.html`. That is the link that turns an admin edit into a live change.
+- `build_data.py` re-stamps the `data.js?v=` query in `index.html` with a sha1 of the generated file, so data changes always bust the cache (app.js/app.css still use manual `?v=` bumps).
+
+## Console (per-platform) boards
+- `tools/platform_times.json` holds `records` (per-platform WR rows) and `boards` (per-platform player times). `build_data.py` emits `D.platformMeta` — one entry per platform (xbox, ps4, wiiu, cemu) with that platform's record row and a ranked board of only platform-specific times.
+- The spreadsheet has **no** per-platform player times, only one combined PB per player, so these boards are empty until an admin fills them in. The page deliberately shows an empty state rather than relabelling overall PBs as console times; the combined table survives below as "Overall PBs".
+
+## Guest corrections
+- `#/submit` builds a pre-filled GitHub issue (`labels=time-update`) or copies the text for Discord. Nothing is written server-side; a copy is kept in `localStorage["glide.suggestions"]` so the guest can resend it.

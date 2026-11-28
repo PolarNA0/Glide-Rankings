@@ -116,6 +116,11 @@
   }
 
   const SITE_BASE = "https://polarna0.github.io/Glide-Rankings/";
+  const REPO = "polarna0/Glide-Rankings";
+  const REPO_BRANCH = "main";
+  const ADMIN_PIN = "1357";
+  const SUGGEST_KEY = "glide.suggestions";
+  const ADMIN_KEY = "glide.admin";
 
   function embedSnippet(map, opts = {}) {
     const w = opts.width || 330;
@@ -873,58 +878,80 @@
   }
   /* -------------------------------------------------------------- platforms */
   function viewPlatforms(id) {
-    const pl = D.platforms[id] || D.platforms["xbox-ps"];
-    const chips = Object.values(D.platforms).map(p =>
-      `<a class="chip" href="#/platform/${p.id}" aria-pressed="${p.id === pl.id}">${esc(p.name)}</a>`).join("");
-    const records = pl.records.map(r => `<div class="podium-card" style="--c:${COLOR[r.tier] || "#4a86e8"}">
-      <p class="place">${esc(r.label)}</p>
-      <p class="tm">${fmt(r.total)}</p>
-      <p class="muted" style="font-size:11.5px;margin-top:4px">Average ${fmt(r.avg)}</p>
-      <div style="margin-top:10px">${badge(r.tier)}</div>
-    </div>`).join("");
-    const runBlocks = pl.records.filter(r => (r.videos || []).some(Boolean)).map(r => `
-      <div class="card" style="margin-top:14px">
-        <div class="card-head"><h3>${esc(r.label)} record runs</h3><span class="hint">camera = watch the run</span></div>
-        <div class="card-body">
-          <div class="run-grid">
-            ${MAPS.map((m, i) => r.videos[i] ? `<a class="run-link" href="${esc(r.videos[i])}" target="_blank" rel="noopener">
-              <span>${esc(m.name)}</span><span class="mono">${fmt(r.times[i])}</span>${videoIcon(null)}
-            </a>` : "").join("")}
-          </div>
-        </div>
-      </div>`).join("");
-    const rows = pl.rows.map(r => `<tr class="${r.rank <= 3 ? "podium podium-" + r.rank : ""}">
+    const metas = D.platformMeta || [];
+    const pl = metas.find(p => p.id === id) || metas[0];
+    if (!pl) return viewNotFound("No platform boards", "The spreadsheet has no console splits yet.");
+    const chips = metas.map(p =>
+      `<a class="chip" href="#/platform/${p.id}" aria-pressed="${p.id === pl.id}">${esc(p.label)}</a>`).join("");
+
+    const rec = pl.records;
+    const recCells = MAPS.map((m, i) => {
+      const t = rec && rec.times ? rec.times[i] : null;
+      const vid = rec && rec.videos ? rec.videos[i] : null;
+      return `<div class="rec-cell"><span>${esc(m.name)}</span><b>${t != null ? fmt(t) : "—"}</b>` +
+        (vid ? `<a href="${esc(vid)}" target="_blank" rel="noopener">watch run ↗</a>` : "") + `</div>`;
+    }).join("");
+    const recSummary = rec
+      ? `<p class="hint" style="margin-top:12px">Average ${fmt(rec.avg)} · Total ${fmt(rec.total)}</p>`
+      : "";
+
+    const boardRows = (pl.rows || []).map(r => `<tr class="${r.rank <= 3 ? "podium podium-" + r.rank : ""}">
       <td class="sticky-col col-player"><span class="pc"><span class="rank">${r.rank}</span>${playerLink(r.player)}</span></td>
-      ${MAPS.map(m => {
-        const e = boardRank[m.id][keyOf(r.player)];
-        return timeCell(m, r.times[MAPS.indexOf(m)], e ? e.rank : null, state.colour, "map-col");
-      }).join("")}
-      <td class="t num">${fmt(r.avg)}</td>
+      ${MAPS.map(m => timeCell(m, r.times[MAPS.indexOf(m)], null, state.colour, "map-col")).join("")}
+      <td class="t num">${r.maps}/${MAPS.length}</td>
       <td class="t num best">${fmt(r.total)}</td>
-      <td class="center">${badge(r.tier)}</td>
     </tr>`).join("");
+
+    const combined = D.platforms[pl.group_id];
+    const combinedRows = combined ? combined.rows.map(r => `<tr>
+      <td class="sticky-col col-player"><span class="pc"><span class="rank">${r.rank}</span>${playerLink(r.player)}</span></td>
+      ${MAPS.map(m => timeCell(m, r.times[MAPS.indexOf(m)], null, state.colour, "map-col")).join("")}
+      <td class="t num">${fmt(r.avg)}</td><td class="t num best">${fmt(r.total)}</td>
+      <td class="center">${badge(r.tier)}</td>
+    </tr>`).join("") : "";
 
     app.innerHTML = `<div class="wrap">
       ${crumbs([{ label: "Home", href: "#/" }, { label: "Platforms" }])}
       <div class="page-head">
         <p class="eyebrow">Console splits</p>
-        <h1>${esc(pl.name)} records</h1>
-        <p class="sub">Separate boards for each console family. Times are still ranked against the shared rank thresholds.</p>
+        <h1>${esc(pl.label)} leaderboard</h1>
+        <p class="sub">Per-platform times only — a run counts here only if it was set on that console. Overall personal bests across every console are listed separately, further down.</p>
       </div>
       <div class="chips" style="margin-bottom:16px">${chips}</div>
-      <div class="podium-grid">${records}</div>
-      ${runBlocks}
+
+      <div class="card">
+        <div class="card-head"><h3>${esc(pl.label)} record times</h3>
+          <span class="hint">${rec ? "from the spreadsheet" : "no record row for this platform"}</span></div>
+        <div class="card-body"><div class="rec-grid">${recCells}</div>${recSummary}</div>
+      </div>
+
       <section class="section">
         <div class="card">
-          <div class="card-head"><h3>${esc(pl.name)} leaderboard</h3><span class="hint">${pl.rows.length} players</span></div>
+          <div class="card-head"><h3>${esc(pl.label)}-only leaderboard</h3>
+            <span class="hint">${(pl.rows || []).length} player${(pl.rows || []).length === 1 ? "" : "s"}</span></div>
+          ${(pl.rows || []).length
+            ? tableWrap(`<table class="grid"><thead><tr>
+                <th class="sticky-col col-player">Player</th>
+                ${MAPS.map(m => `<th class="num map-col">${esc(m.name)}</th>`).join("")}
+                <th class="num">Maps</th><th class="num">Total</th>
+              </tr></thead><tbody>${boardRows}</tbody></table>`, { scrollY: true })
+            : `<div class="empty-note">No ${esc(pl.label)}-specific player times are recorded yet. The spreadsheet keeps one set of personal bests per player across every console, so showing those as ${esc(pl.label)} times would credit runs that were not set on it. Admins can add real ${esc(pl.label)} times from the <a href="#/admin">admin panel</a>.</div>`}
+        </div>
+      </section>
+
+      ${combined ? `<section class="section">
+        <details class="card">
+          <summary class="card-head" style="cursor:pointer">
+            <h3>Overall PBs — ${esc(combined.name)}</h3>
+            <span class="hint">every console · not platform-specific</span>
+          </summary>
           ${tableWrap(`<table class="grid"><thead><tr>
             <th class="sticky-col col-player">Player</th>
             ${MAPS.map(m => `<th class="num map-col">${esc(m.name)}</th>`).join("")}
-            <th class="num">Average</th><th class="num">Total</th><th class="center">Rank</th>
-          </tr></thead><tbody>${rows}</tbody></table>`, { scrollY: true })}
-          ${legend()}
-        </div>
-      </section>
+            <th class="num">Average</th><th class="num">Total</th><th class="center">Tier</th>
+          </tr></thead><tbody>${combinedRows}</tbody></table>`, { scrollY: true })}
+        </details>
+      </section>` : ""}
     </div>`;
   }
 
@@ -1479,7 +1506,8 @@
         <div class="card"><div class="card-body">
           <h3 style="font-size:16px;margin-bottom:10px">Proof &amp; eligibility</h3>
           <p class="muted" style="font-size:13.5px">All overall and console records must have video proof, otherwise the record is not credited. Emulators are currently allowed except Switch. Rank times may change by community decision — they are not permanent.</p>
-          <p class="muted" style="font-size:13.5px;margin-top:10px">Obvious mistakes or missing times should be reported in the Discord.</p>
+          <p class="muted" style="font-size:13.5px;margin-top:10px">Obvious mistakes or missing times should be reported in the Discord, or through the <a href="#/submit">submission form</a> — nothing is published until an admin checks the proof.</p>
+          <p class="muted" style="font-size:13.5px;margin-top:10px">Board staff can edit times and console records directly in the <a href="#/admin">admin panel</a>.</p>
         </div></div>
       </div>
 
@@ -1660,6 +1688,8 @@
       case "extra": viewExtra(); title = "Extra categories · Glide Rankings"; break;
       case "gaps": viewGaps(); title = "PB gaps · Glide Rankings"; break;
       case "builder": viewBuilder(params); title = "Board builder · Glide Rankings"; break;
+      case "submit": viewSubmit(); title = "Submit a time · Glide Rankings"; break;
+      case "admin": viewAdmin(); title = "Admin · Glide Rankings"; break;
       case "player": {
         const p = players.get(decodeURIComponent(segments[1] || "").toLowerCase());
         viewPlayer(decodeURIComponent(segments[1] || ""));
@@ -1711,4 +1741,277 @@
 
   window.addEventListener("hashchange", router);
   router();
+
+  /* ---------------------------------------------------------- guest reports */
+  function readSuggestions() {
+    try { return JSON.parse(localStorage.getItem(SUGGEST_KEY) || "[]"); } catch (e) { return []; }
+  }
+
+  function writeSuggestions(list) {
+    try { localStorage.setItem(SUGGEST_KEY, JSON.stringify(list.slice(0, 40))); } catch (e) { /* private mode */ }
+  }
+
+  function suggestionText(d) {
+    return [
+      `Player: ${d.player}`,
+      `Map: ${d.map}`,
+      `Time: ${d.time}`,
+      d.proof ? `Proof: ${d.proof}` : "",
+      d.note ? `Note: ${d.note}` : "",
+      d.who ? `Submitted by: ${d.who}` : "",
+    ].filter(Boolean).join("\n");
+  }
+
+  function suggestionStore(d) {
+    const list = readSuggestions();
+    list.unshift({ ...d, at: new Date().toISOString().slice(0, 16).replace("T", " ") });
+    writeSuggestions(list);
+  }
+
+  function viewSubmit() {
+    const mapOptions = MAPS.map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join("") +
+      CUSTOM.map(c => `<option value="${esc(c.name)} (community)">${esc(c.name)} (community)</option>`).join("");
+    const pending = readSuggestions();
+
+    app.innerHTML = `<div class="wrap">
+      ${crumbs([{ label: "Home", href: "#/" }, { label: "Submit a time" }])}
+      <div class="page-head">
+        <p class="eyebrow">Corrections</p>
+        <h1>Submit a time</h1>
+        <p class="sub">Send a corrected or missing time to the board admins. Nothing is published automatically — every submission is checked against video proof first.</p>
+      </div>
+      <div class="two-col">
+        <div class="card"><div class="card-body">
+          <div class="form-grid">
+            <div><label class="form-label" for="sub-player">Player</label>
+              <input class="input" id="sub-player" list="sub-players" placeholder="Exact name on the board" autocomplete="off"></div>
+            <div><label class="form-label" for="sub-map">Map</label>
+              <select class="select" id="sub-map" style="width:100%">${mapOptions}</select></div>
+            <div><label class="form-label" for="sub-time">Time</label>
+              <input class="input" id="sub-time" placeholder="1:07.748 or 55.700" autocomplete="off"></div>
+            <div><label class="form-label" for="sub-name">Your name (optional)</label>
+              <input class="input" id="sub-name" placeholder="So admins can reply" autocomplete="off"></div>
+            <div class="full"><label class="form-label" for="sub-proof">Video proof</label>
+              <input class="input" id="sub-proof" placeholder="https://youtube.com/..." autocomplete="off"></div>
+            <div class="full"><label class="form-label" for="sub-note">Note (optional)</label>
+              <input class="input" id="sub-note" placeholder="Platform, date, anything the admin should know" autocomplete="off"></div>
+          </div>
+          <datalist id="sub-players">${[...players.values()].map(p => `<option value="${esc(p.name)}"></option>`).join("")}</datalist>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary" id="sub-send" type="button">Open review ticket</button>
+            <button class="btn btn-ghost" id="sub-copy" type="button">Copy as text</button>
+          </div>
+          <p class="status" id="sub-status"></p>
+        </div></div>
+        <div class="card"><div class="card-body">
+          <h3 style="font-size:16px;margin-bottom:10px">How it works</h3>
+          <div class="note-box">This site is static, so there is no server to hold submissions. A review ticket lands in the repo tracker where admins can act on it, and a copy stays on this device so you can resend it later.</div>
+          <ol class="muted" style="font-size:13px;margin-top:12px;padding-left:18px;line-height:1.7">
+            <li>Fill the form, then press <strong>Open review ticket</strong> (needs a GitHub account) or <strong>Copy as text</strong> to paste it in Discord.</li>
+            <li>An admin checks the run has video proof.</li>
+            <li>The time goes live on the next rebuild.</li>
+          </ol>
+          <h3 style="font-size:16px;margin:18px 0 10px">Saved on this device</h3>
+          <div class="pending" id="sub-pending">${pending.length ? pending.map(d => `<div class="pd"><b>${esc(d.player)} · ${esc(d.map)} · ${esc(d.time)}</b><br>${esc(d.at)}</div>`).join("") : `<div class="pd">Nothing saved yet.</div>`}</div>
+          ${pending.length ? `<button class="btn-link" id="sub-clear" type="button" style="margin-top:10px">Clear saved list</button>` : ""}
+        </div></div>
+      </div>
+    </div>`;
+
+    const val = el => (document.getElementById(el).value || "").trim();
+    const draft = () => ({ player: val("sub-player"), map: val("sub-map"), time: val("sub-time"),
+                           proof: val("sub-proof"), note: val("sub-note"), who: val("sub-name") });
+    const status = document.getElementById("sub-status");
+
+    document.getElementById("sub-send").addEventListener("click", () => {
+      const d = draft();
+      if (!d.player || !d.time) {
+        status.className = "status err";
+        status.textContent = "Player and time are required.";
+        return;
+      }
+      suggestionStore(d);
+      const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(`Time update: ${d.player} — ${d.map} ${d.time}`)}` +
+        `&body=${encodeURIComponent(suggestionText(d))}&labels=time-update`;
+      window.open(url, "_blank", "noopener");
+      status.className = "status ok";
+      status.textContent = "Ticket opened in a new tab — press Submit there to file it. A copy is saved on this device.";
+    });
+
+    document.getElementById("sub-copy").addEventListener("click", async () => {
+      const d = draft();
+      if (!d.player || !d.time) {
+        status.className = "status err";
+        status.textContent = "Player and time are required.";
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(`**Time update**\n\n${suggestionText(d)}`);
+        suggestionStore(d);
+        status.className = "status ok";
+        status.textContent = "Copied — paste it in the Discord or wherever admins collect corrections.";
+      } catch (e) {
+        status.className = "status err";
+        status.textContent = "Clipboard blocked by the browser — select the text and copy manually.";
+      }
+    });
+
+    const clear = document.getElementById("sub-clear");
+    if (clear) clear.addEventListener("click", () => { writeSuggestions([]); viewSubmit(); });
+  }
+
+  /* ------------------------------------------------------------ admin panel */
+  function b64utf8(text) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  async function githubPut(path, text, token) {
+    const api = `https://api.github.com/repos/${REPO}/contents/${path}`;
+    const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
+    const current = await fetch(`${api}?ref=${REPO_BRANCH}`, { headers });
+    let sha = null;
+    if (current.ok) sha = (await current.json()).sha;
+    else if (current.status !== 404) throw new Error(`${path}: cannot read current file (${current.status})`);
+    const body = { message: `Update ${path} from the admin panel`, content: b64utf8(text), branch: REPO_BRANCH };
+    if (sha) body.sha = sha;
+    const res = await fetch(api, { method: "PUT", headers, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const info = await res.json().catch(() => ({}));
+      throw new Error(`${path}: ${res.status} ${info.message || ""}`);
+    }
+  }
+
+  function viewAdmin() {
+    if (sessionStorage.getItem(ADMIN_KEY) !== "1") {
+      app.innerHTML = `<div class="wrap">
+        ${crumbs([{ label: "Home", href: "#/" }, { label: "Admin" }])}
+        <div class="page-head">
+          <p class="eyebrow">Staff only</p>
+          <h1>Admin panel</h1>
+          <p class="sub">Enter the admin PIN to edit time corrections and console records.</p>
+        </div>
+        <div class="card" style="max-width:460px"><div class="card-body">
+          <label class="form-label" for="pin">PIN</label>
+          <div class="pin-row">
+            <input class="input" id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="Admin PIN">
+            <button class="btn btn-primary" id="pin-go" type="button">Unlock</button>
+          </div>
+          <p class="status" id="pin-status"></p>
+          <div class="note-box" style="margin-top:14px">The PIN only hides this panel — it runs in your browser, so it is not real security. Publishing still needs a GitHub token with write access to this repo, and that token stays on this device.</div>
+        </div></div>
+      </div>`;
+      const go = () => {
+        const pin = document.getElementById("pin").value.trim();
+        const el = document.getElementById("pin-status");
+        if (pin === ADMIN_PIN) {
+          sessionStorage.setItem(ADMIN_KEY, "1");
+          viewAdmin();
+        } else {
+          el.className = "status err";
+          el.textContent = "Wrong PIN.";
+        }
+      };
+      document.getElementById("pin-go").addEventListener("click", go);
+      document.getElementById("pin").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+      return;
+    }
+
+    const files = D.files || {};
+    app.innerHTML = `<div class="wrap">
+      ${crumbs([{ label: "Home", href: "#/" }, { label: "Admin" }])}
+      <div class="page-head">
+        <p class="eyebrow">Staff only</p>
+        <h1>Admin panel</h1>
+        <p class="sub">Edit the correction files, then publish. The commit triggers a rebuild that regenerates the site data, so the change appears without any local tooling.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Player time corrections</h3><span class="hint">tools/time_overrides.json</span></div>
+        <div class="card-body">
+          <p class="muted" style="font-size:12.5px;margin-bottom:10px">Shape: <code>{"Player name": {"Map": "1:07.748"}}</code>. Maps: ${MAPS.map(m => esc(m.name)).join(", ")}. These beat the spreadsheet, and every total, rank, tier, PB gap and DLC split is recomputed.</p>
+          <textarea class="textarea" id="ed-overrides" spellcheck="false">${esc(files.time_overrides || "{}")}</textarea>
+          <button class="btn-link" id="ed-reset" type="button" style="margin-top:8px">Reset to deployed version</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-head"><h3>Console times &amp; records</h3><span class="hint">tools/platform_times.json</span></div>
+        <div class="card-body">
+          <p class="muted" style="font-size:12.5px;margin-bottom:10px">Shape: <code>{"records": {"xbox": {"Temple": "1:07.748"}}, "boards": {"xbox": {"Player": {"Cavern": "0:55.501"}}}}</code>. Platforms: xbox, ps4, wiiu, cemu. This is what makes the console boards real instead of overall PBs.</p>
+          <textarea class="textarea" id="ed-platform" spellcheck="false">${esc(files.platform_times || "{}")}</textarea>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-head"><h3>Publish</h3><span class="hint">${esc(REPO)} · ${esc(REPO_BRANCH)}</span></div>
+        <div class="card-body">
+          <label class="form-label" for="gh-token">GitHub token (Contents: read and write)</label>
+          <div class="pin-row" style="max-width:100%">
+            <input class="input" id="gh-token" type="password" autocomplete="off" placeholder="github_pat_..." style="letter-spacing:0">
+            <button class="btn btn-primary" id="pub-go" type="button">Publish</button>
+            <button class="btn btn-ghost" id="pub-forget" type="button">Forget</button>
+          </div>
+          <p class="status" id="pub-status"></p>
+          <p class="muted" style="font-size:12px;margin-top:10px">A fine-grained token limited to this repo with <strong>Contents: read and write</strong> is enough. It is stored in this browser only and never committed.</p>
+          <div style="margin-top:12px;display:flex;gap:14px;flex-wrap:wrap">
+            <a class="btn-link" href="https://github.com/${REPO}/actions" target="_blank" rel="noopener">Watch rebuilds ↗</a>
+            <a class="btn-link" href="#/platform/xbox">Check console board</a>
+            <button class="btn-link" id="admin-lock" type="button">Lock panel</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+    const tokenInput = document.getElementById("gh-token");
+    tokenInput.value = localStorage.getItem("glide.gh") || "";
+    const status = document.getElementById("pub-status");
+
+    document.getElementById("ed-reset").addEventListener("click", () => viewAdmin());
+    document.getElementById("admin-lock").addEventListener("click", () => {
+      sessionStorage.removeItem(ADMIN_KEY);
+      viewAdmin();
+    });
+
+    document.getElementById("pub-forget").addEventListener("click", () => {
+      localStorage.removeItem("glide.gh");
+      tokenInput.value = "";
+      status.className = "status ok";
+      status.textContent = "Token forgotten on this device.";
+    });
+
+    document.getElementById("pub-go").addEventListener("click", async () => {
+      const token = tokenInput.value.trim();
+      if (!token) {
+        status.className = "status err";
+        status.textContent = "Paste a GitHub token first.";
+        return;
+      }
+      const edits = [
+        ["tools/time_overrides.json", document.getElementById("ed-overrides").value],
+        ["tools/platform_times.json", document.getElementById("ed-platform").value],
+      ];
+      for (const [path, text] of edits) {
+        try { JSON.parse(text); } catch (e) {
+          status.className = "status err";
+          status.textContent = `${path} is not valid JSON: ${e.message}`;
+          return;
+        }
+      }
+      localStorage.setItem("glide.gh", token);
+      status.className = "status";
+      status.textContent = "Publishing…";
+      try {
+        for (const [path, text] of edits) await githubPut(path, text, token);
+        status.className = "status ok";
+        status.textContent = "Committed. The rebuild workflow regenerates data.js and the site updates in about a minute.";
+      } catch (e) {
+        status.className = "status err";
+        status.textContent = `Publish failed — ${e.message}`;
+      }
+    });
+  }
+
 })();
