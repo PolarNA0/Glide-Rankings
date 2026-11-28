@@ -1,0 +1,22 @@
+{
+  "_note": "Hand-maintained time corrections applied on top of the sheet. Keys are the player names exactly as they appear in the sheet; values are map name -> time. Everything derived (map ranks, totals, averages, tiers, PB gaps, DLC splits) is recomputed at build time.",
+  "Chazbrnets": {
+    "Yeti": "1:03.499",
+    "Canyon": "1:01.455",
+    "Temple": "1:11.951"
+  },
+  "justinwustin ツ": {
+    "Cavern": "55.700",
+    "Kraken": "1:08.250",
+    "Yeti": "59.800",
+    "Dragon": "53.701",
+    "Temple": "1:07.748",
+    "Shrunk": "1:15.351",
+    "Mobs": "1:14.801",
+    "Body": "1:31.901",
+    "Canyon": "57.550",
+    "Excalibur": "1:08.600",
+    "Icarus": "1:15.700",
+    "Celts": "1:07.549"
+  }
+}

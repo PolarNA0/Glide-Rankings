@@ -12,6 +12,7 @@ SHEET_ID = "1F4foCy9LjcNZoK3yJt4uw80lIQl2aX1FjJ54O2_OBa4"
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "tools" / ".cache" / "sheet.xlsx"
 DATES_FILE = ROOT / "tools" / "record_dates.json"
+OVERRIDES_FILE = ROOT / "tools" / "time_overrides.json"
 OUT = ROOT / "assets" / "js" / "data.js"
 
 TIERS = [
@@ -185,6 +186,32 @@ def load_dates():
         return {}
     raw = json.loads(DATES_FILE.read_text(encoding="utf-8"))
     return {k: v for k, v in raw.items() if not k.startswith("_")}
+
+
+def keyof(name):
+    return re.sub(r"\s+", " ", str(name)).strip().casefold()
+
+
+def load_overrides():
+    """Hand-maintained time corrections: {player: {map: 'm:ss.mmm'}}."""
+    if not OVERRIDES_FILE.exists():
+        return {}
+    raw = json.loads(OVERRIDES_FILE.read_text(encoding="utf-8"))
+    out = {}
+    for player, times in raw.items():
+        if player.startswith("_"):
+            continue
+        parsed = {m: to_ms(t) for m, t in times.items()}
+        parsed = {m: v for m, v in parsed.items() if v is not None}
+        if parsed:
+            out[keyof(player)] = (player, parsed)
+    return out
+
+
+def rank_board(rows):
+    rows.sort(key=lambda e: e["time"])
+    for i, e in enumerate(rows, 1):
+        e["rank"] = i
 
 
 def build():
@@ -393,6 +420,87 @@ def build():
             "avg": to_ms(cell(ws, r, 16)),
             "total": to_ms(cell(ws, r, 18)),
         })
+
+    # --------------------------------------- free-map players join the map boards
+    for row in free_rows:
+        for i, name in enumerate(FREE_MAPS):
+            ms = row["times"][i]
+            if ms is None:
+                continue
+            board = boards[name]
+            if any(keyof(e["player"]) == keyof(row["player"]) for e in board):
+                continue
+            board.append({"rank": 0, "player": row["player"], "time": ms})
+    for name in MAP_NAMES:
+        rank_board(boards[name])
+
+    # ------------------------------------------------------- hand time overrides
+    overrides = load_overrides()
+    for name, board in boards.items():
+        for k, (display, times) in overrides.items():
+            if name not in times:
+                continue
+            hit = next((e for e in board if keyof(e["player"]) == k), None)
+            if hit:
+                hit["time"] = times[name]
+            else:
+                board.append({"rank": 0, "player": display, "time": times[name]})
+        rank_board(board)
+
+    for k, (display, _) in overrides.items():
+        per_map = {}
+        for name in MAP_NAMES:
+            hit = next((e for e in boards[name] if keyof(e["player"]) == k), None)
+            per_map[name] = hit
+
+        vals = [per_map[n]["time"] if per_map[n] else None for n in MAP_NAMES]
+        if all(v is not None for v in vals):
+            wrs = sum(1 for n in MAP_NAMES if per_map[n]["rank"] == 1)
+
+            row = next((r for r in overall if keyof(r["player"]) == k), None)
+            if row:
+                row["times"] = vals
+                row["total"] = sum(vals)
+                row["avg"] = int(round(row["total"] / len(vals)))
+                if not str(row.get("wrs") or "").endswith("+"):
+                    row["wrs"] = str(wrs) if wrs else "-"
+                for tier in TIER_NAMES:
+                    limits = tiers_main.get(tier)
+                    if limits and row["total"] <= (limits["total"] or 0) and row["avg"] <= (limits["avg"] or 0):
+                        row["tier"] = tier
+                        break
+
+            gap_row = next((g for g in gaps if keyof(g["player"]) == k), None)
+            if gap_row:
+                wr_times = [boards[n][0]["time"] for n in MAP_NAMES]
+                gap_row["diffs"] = [t - w for t, w in zip(vals, wr_times)]
+                gap_row["total"] = sum(gap_row["diffs"])
+                gap_row["avg"] = int(round(gap_row["total"] / len(vals)))
+
+            dlc_row = next((r for r in dlc_rows if keyof(r["player"]) == k), None)
+            if dlc_row:
+                for pack, names in PACKS.items():
+                    pack_times = [per_map[n]["time"] if per_map[n] else None for n in names]
+                    dlc_row[pack] = sum(pack_times) if all(t is not None for t in pack_times) else None
+                packs = [dlc_row[p] for p in PACKS]
+                dlc_row["total"] = sum(packs) if all(p is not None for p in packs) else None
+
+        for row in free_rows:
+            if keyof(row["player"]) != k:
+                continue
+            for i, name in enumerate(FREE_MAPS):
+                if name in overrides[k][1]:
+                    row["times"][i] = overrides[k][1][name]
+            row["total"] = sum(t for t in row["times"] if t is not None)
+
+    # overall follows total time; the gaps tab keeps its authored order (its ranks are
+    # not sorted by diff total, and its first row is the World Record placeholder)
+    overall.sort(key=lambda r: (r.get("total") is None, r.get("total") or 0))
+    for i, r in enumerate(overall, 1):
+        r["rank"] = i
+    free_rows.sort(key=lambda r: r["total"] or 0)
+    for i, r in enumerate(free_rows, 1):
+        r["rank"] = i
 
     # ------------------------------------------------------------------- assemble
     data = {
